@@ -13,6 +13,7 @@ fn edit(e: &Editor, name: &str) {
         .as_mut()
         .unwrap()
         .add(Annotation {
+            quarter_turns: 0,
             locked: false,
             effects: Default::default(),
             clip: None,

@@ -347,6 +347,7 @@ fn draw_gesture(
 fn seed(e: &Editor) {
     let mut d = document();
     d.add(Annotation {
+        quarter_turns: 0,
         locked: false,
         tool: Tool::Rectangle,
         points: vec![Point::new(343., 249.), Point::new(650., 412.)],
@@ -360,6 +361,7 @@ fn seed(e: &Editor) {
         effects: Default::default(),
     });
     d.add(Annotation {
+        quarter_turns: 0,
         locked: false,
         tool: Tool::Arrow,
         points: vec![Point::new(730., 210.), Point::new(610., 280.)],
@@ -373,6 +375,7 @@ fn seed(e: &Editor) {
         effects: Default::default(),
     });
     d.add(Annotation {
+        quarter_turns: 0,
         locked: false,
         tool: Tool::Text,
         points: vec![Point::new(675., 135.)],
@@ -1141,7 +1144,7 @@ fn more_features(e: &Rc<Editor>, directory: &Path) {
 
     reset(e);
     let mut d = document();
-    d.monitors = vec![
+    d.set_monitors(vec![
         crate::geometry::Monitor {
             name: "Left display".into(),
             rect: Rect::new(0., 0., 500., 640.),
@@ -1152,7 +1155,7 @@ fn more_features(e: &Rc<Editor>, directory: &Path) {
             rect: Rect::new(500., 0., 500., 640.),
             scale: 1.,
         },
-    ];
+    ]);
     e.set_document(d, "Illustrated monitor layout · Synthetic demo");
     let mut r = Recorder::new("20-monitors", "One canvas. More than one display.");
     e.monitor_guides.set_active(true);
@@ -1262,6 +1265,7 @@ fn menu_features(e: &Rc<Editor>, app: &gtk::Application) {
         .unwrap();
         for i in 0..24 {
             doc.add(Annotation {
+                quarter_turns: 0,
                 locked: false,
                 tool: Tool::Rectangle,
                 points: vec![

@@ -331,6 +331,7 @@ mod tests {
         use crate::{document::Tool, geometry::Point};
         let mut doc = crate::document::demo().unwrap();
         doc.add(Annotation {
+            quarter_turns: 0,
             locked: false,
             effects: Default::default(),
             tool: Tool::Rectangle,
@@ -402,6 +403,7 @@ mod tests {
             doc.replace(index, a);
         }
         doc.add(Annotation {
+            quarter_turns: 0,
             locked: false,
             tool: Tool::Text,
             points: vec![Point::new(60., 100.), Point::new(180., 150.)],

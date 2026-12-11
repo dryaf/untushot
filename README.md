@@ -39,16 +39,16 @@ Prebuilt packages are available for **x86-64 / amd64**:
 
 ```sh
 # Debian / Ubuntu package
-sudo apt install ./untushot_1.0.0_amd64.deb
+sudo apt install ./untushot_1.1.0_amd64.deb
 
 # Portable AppImage
-chmod +x UntuShot-1.0.0-x86_64.AppImage
-./UntuShot-1.0.0-x86_64.AppImage
+chmod +x UntuShot-1.1.0-x86_64.AppImage
+./UntuShot-1.1.0-x86_64.AppImage
 ```
 
 Without FUSE, prefix the AppImage command with `APPIMAGE_EXTRACT_AND_RUN=1`.
 The release includes `SHA256SUMS` and build information. See the
-[release notes](docs/releases/v1.0.0.md) for installation details.
+[release notes](docs/releases/v1.1.0.md) for installation details.
 
 ### Build from source
 
@@ -130,6 +130,10 @@ are offered only when the mapping is known.
 Draw a crop, adjust its edges or move it from the inside. Use the arrow keys for
 **1 px** adjustments or Shift for **10 px**. The original remains available when
 you revise the crop or undo it. Region selection also provides a pixel magnifier.
+
+Use the rotation buttons beside zoom to turn the whole screenshot 90° left or
+right. The crop and layers turn with it. To rotate one unlocked layer around
+its center, select it and use the rotation buttons in the layer inspector.
 
 ![Drawing a crop, confirming it and restoring the full image with undo](docs/media/02-crop.gif)
 

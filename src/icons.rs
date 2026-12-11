@@ -18,6 +18,8 @@ pub fn widget(name: &'static str) -> gtk::Widget {
         "open" => Some("document-open-symbolic"),
         "undo" => Some("edit-undo-symbolic"),
         "redo" => Some("edit-redo-symbolic"),
+        "rotate-left" => Some("object-rotate-left-symbolic"),
+        "rotate-right" => Some("object-rotate-right-symbolic"),
         "trash" => Some("user-trash-symbolic"),
         "up" => Some("go-up-symbolic"),
         "down" => Some("go-down-symbolic"),
@@ -69,6 +71,15 @@ pub fn widget(name: &'static str) -> gtk::Widget {
             }
         };
         match name {
+            "rotate-left" | "rotate-right" => {
+                if name == "rotate-right" {
+                    cr.translate(20., 0.);
+                    cr.scale(-1., 1.);
+                }
+                cr.arc(10., 11., 6., -2.35, 2.7);
+                let _ = cr.stroke();
+                line(&[(6., 2.), (5., 7.), (10., 8.)]);
+            }
             "lock" | "unlock" => {
                 cr.rectangle(4., 9., 12., 9.);
                 let _ = cr.stroke();

@@ -1,4 +1,24 @@
 {
+  "Gesamtes Bild um 90° nach links drehen": {
+    "en": "Rotate the whole image 90° left",
+    "fr": "Pivoter toute l’image de 90° vers la gauche",
+    "es": "Girar toda la imagen 90° a la izquierda"
+  },
+  "Gesamtes Bild um 90° nach rechts drehen": {
+    "en": "Rotate the whole image 90° right",
+    "fr": "Pivoter toute l’image de 90° vers la droite",
+    "es": "Girar toda la imagen 90° a la derecha"
+  },
+  "Ausgewählte Ebene um 90° nach links drehen": {
+    "en": "Rotate the selected layer 90° left",
+    "fr": "Pivoter le calque sélectionné de 90° vers la gauche",
+    "es": "Girar la capa seleccionada 90° a la izquierda"
+  },
+  "Ausgewählte Ebene um 90° nach rechts drehen": {
+    "en": "Rotate the selected layer 90° right",
+    "fr": "Pivoter le calque sélectionné de 90° vers la droite",
+    "es": "Girar la capa seleccionada 90° a la derecha"
+  },
   "Aufnahme abgebrochen": {
     "en": "Capture cancelled",
     "fr": "Capture annulée",

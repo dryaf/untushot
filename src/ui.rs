@@ -1,6 +1,6 @@
 use crate::{
     autosave, capture,
-    document::{self, Alignment, Annotation, Document, Tool},
+    document::{self, Alignment, Annotation, Document, Tool, Turn},
     geometry::{Layout, Point, Rect},
     icons,
     monitor_map::MonitorMap,
@@ -216,6 +216,8 @@ pub(crate) struct Editor {
     new_capture: gtk::Button,
     history_controls: gtk::Box,
     layer_actions: gtk::Box,
+    canvas_rotation: gtk::Box,
+    layer_rotation: gtk::Box,
     layers_heading: gtk::Label,
     empty_layers: gtk::Box,
     width_controls: gtk::Box,
@@ -326,6 +328,19 @@ fn caption(text: &str) -> gtk::Label {
     label.set_xalign(0.0);
     label.style_context().add_class("caption");
     label
+}
+
+fn rotation_buttons(left: &str, right: &str) -> (gtk::Box, [gtk::Button; 2]) {
+    let group = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    group.style_context().add_class("linked");
+    let buttons = [
+        icon_button("rotate-left", "", left),
+        icon_button("rotate-right", "", right),
+    ];
+    for button in &buttons {
+        group.pack_start(button, true, true, 0);
+    }
+    (group, buttons)
 }
 
 pub(crate) fn launch(app: &gtk::Application, args: Args) -> Rc<Editor> {
@@ -653,6 +668,11 @@ fn build(app: &gtk::Application, args: Args) -> Rc<Editor> {
     dimensions.set_ellipsize(gtk::pango::EllipsizeMode::End);
     dimensions.style_context().add_class("muted");
     source_row.pack_start(&dimensions, false, false, 0);
+    let (canvas_rotation, canvas_buttons) = rotation_buttons(
+        crate::i18n::tr("Gesamtes Bild um 90° nach links drehen"),
+        crate::i18n::tr("Gesamtes Bild um 90° nach rechts drehen"),
+    );
+    source_row.pack_start(&canvas_rotation, false, false, 0);
     let minus = icon_button("minus", "", crate::i18n::tr("Verkleinern · −"));
     let plus = icon_button("plus", "", crate::i18n::tr("Vergrößern · +"));
     let fit = icon_button("fit", "", crate::i18n::tr("Gesamtes Bild einpassen · 0"));
@@ -954,6 +974,10 @@ fn build(app: &gtk::Application, args: Args) -> Rc<Editor> {
     property_heading.pack_start(&selection_label, true, true, 0);
     layer_options.pack_start(&property_heading, false, false, 2);
     let object_properties = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    let (layer_rotation, layer_buttons) = rotation_buttons(
+        crate::i18n::tr("Ausgewählte Ebene um 90° nach links drehen"),
+        crate::i18n::tr("Ausgewählte Ebene um 90° nach rechts drehen"),
+    );
     let visible = gtk::CheckButton::with_label(crate::i18n::tr("Ebene sichtbar"));
     property_heading.pack_end(&visible, false, false, 0);
     let grid = gtk::Grid::new();
@@ -980,6 +1004,7 @@ fn build(app: &gtk::Application, args: Args) -> Rc<Editor> {
     geometry_controls.pack_start(&grid, false, false, 0);
     geometry.add(&geometry_controls);
     object_properties.pack_start(&geometry, false, false, 0);
+    object_properties.pack_start(&layer_rotation, false, false, 0);
     let edit_text = icon_button(
         "text",
         crate::i18n::tr("Text ändern"),
@@ -1240,6 +1265,8 @@ fn build(app: &gtk::Application, args: Args) -> Rc<Editor> {
         new_capture: new.clone(),
         history_controls: history,
         layer_actions,
+        canvas_rotation,
+        layer_rotation,
         layers_heading,
         empty_layers,
         width_controls,
@@ -1648,6 +1675,19 @@ fn build(app: &gtk::Application, args: Args) -> Rc<Editor> {
     minus.connect_clicked(move |_| e.zoom(Some(0.8)));
     let e = editor.clone();
     fit.connect_clicked(move |_| e.zoom(None));
+    for ((canvas, layer), turn) in canvas_buttons
+        .into_iter()
+        .zip(layer_buttons)
+        .zip([Turn::Left, Turn::Right])
+    {
+        let e = editor.clone();
+        canvas.connect_clicked(move |_| e.rotate_canvas(turn));
+        let e = editor.clone();
+        layer.connect_clicked(move |_| {
+            e.commit_pending_edits();
+            e.edit_selected(|a| a.rotate_in_place(turn));
+        });
+    }
     let e = editor.clone();
     editor.monitors.connect_changed(move |combo| {
         if e.syncing.get() {
@@ -2652,6 +2692,7 @@ impl Editor {
             && !s.selecting_region;
         let ready = s.document.is_some() && !s.capturing && editing;
         self.save.set_sensitive(ready);
+        self.canvas_rotation.set_sensitive(ready);
         self.export_button.set_sensitive(ready);
         self.project_save_button.set_sensitive(ready);
         self.save_as.set_sensitive(ready);
@@ -2769,6 +2810,7 @@ impl Editor {
             .iter()
             .any(|i| !s.document.as_ref().unwrap().annotations()[*i].locked);
         let single_editable = count == 1 && editable;
+        self.layer_rotation.set_sensitive(ready && single_editable);
         self.empty_layers.set_visible(layer_count == 0);
         self.layer_actions.set_visible(count > 0);
         self.property_scroll.set_visible(count > 0);
@@ -4246,18 +4288,49 @@ impl Editor {
         s.crop_drag = None;
         s.dirty = true;
         if let Some(doc) = &mut s.document {
-            let size = (doc.width(), doc.height());
+            let bounds = doc.bounds();
+            let orientation = doc.canvas_turns();
             if redo {
                 doc.redo();
             } else {
                 doc.undo();
             }
             self.rebuild_sources(doc);
-            if size != (doc.width(), doc.height()) {
+            let resized = bounds != doc.bounds();
+            let rotation = (doc.canvas_turns() + 4 - orientation) % 4;
+            if rotation != 0 {
+                let turn = if rotation == 1 {
+                    Turn::Right
+                } else {
+                    Turn::Left
+                };
+                s.pixel_selection = s.pixel_selection.map(|r| turn.canvas_rect(bounds, r));
+            }
+            if resized || rotation != 0 {
                 s.zoom = None;
                 s.pan = Point::default();
             }
         }
+        drop(s);
+        self.refresh();
+    }
+
+    fn rotate_canvas(&self, turn: Turn) {
+        self.commit_pending_edits();
+        let mut s = self.state.borrow_mut();
+        let marquee = s.pixel_selection;
+        let Some(doc) = &mut s.document else { return };
+        let marquee = marquee.map(|r| turn.canvas_rect(doc.bounds(), r));
+        doc.rotate(turn);
+        self.rebuild_sources(doc);
+        s.draft = None;
+        s.drag = None;
+        s.crop_drag = None;
+        s.pixel_selection = marquee;
+        s.pan_drag = None;
+        s.pan = Point::default();
+        s.zoom = None;
+        s.dirty = true;
         drop(s);
         self.refresh();
     }
@@ -4709,6 +4782,7 @@ impl Editor {
             (
                 None,
                 Annotation {
+                    quarter_turns: 0,
                     locked: false,
                     effects: Default::default(),
                     clip: None,
@@ -5298,6 +5372,7 @@ impl Editor {
             s.selected = None;
             s.selected_many.clear();
             s.draft = Some(Annotation {
+                quarter_turns: 0,
                 locked: false,
                 effects: Default::default(),
                 clip: None,
@@ -6050,6 +6125,7 @@ mod tests {
                 doc.replace(index, a);
             } else {
                 doc.add(Annotation {
+                    quarter_turns: 0,
                     locked: false,
                     effects: Default::default(),
                     clip: None,
@@ -8149,7 +8225,7 @@ mod tests {
         assert!(!editor.state.borrow().selecting_region);
         assert!(editor.monitor_button.is_visible());
         let mut unknown = document::demo().unwrap();
-        unknown.monitors.clear();
+        unknown.set_monitors(vec![]);
         editor.accept_capture(unknown, "Portal test", Mode::Full, Some(1));
         assert!(editor.state.borrow().selecting_region);
         assert!(!editor.monitor_button.is_visible());
@@ -8225,6 +8301,7 @@ mod tests {
             .unwrap();
         for (tool, label) in [(Tool::Text, "Hinweis"), (Tool::Rectangle, "Markierung")] {
             doc.add(Annotation {
+                quarter_turns: 0,
                 locked: false,
                 effects: Default::default(),
                 tool,
@@ -9133,6 +9210,31 @@ mod tests {
         assert_eq!(editor.state.borrow().selected, Some(0));
         assert!(editor.delete.is_sensitive());
         assert!(editor.image_effects.is_visible());
+        let click_turn = |group: &gtk::Box, index: usize| {
+            let button = group.children()[index]
+                .clone()
+                .downcast::<gtk::Button>()
+                .unwrap();
+            assert!(button.is_sensitive());
+            button.emit_clicked();
+        };
+        let bounds = || {
+            let state = editor.state.borrow();
+            let doc = state.document.as_ref().unwrap();
+            (doc.bounds(), doc.annotations()[0].bounds())
+        };
+        let original = bounds();
+        click_turn(&editor.layer_rotation, 0);
+        assert_eq!(bounds(), (original.0, Rect::new(20., -20., 80., 120.)));
+        click_turn(&editor.layer_rotation, 1);
+        assert_eq!(bounds(), original);
+        click_turn(&editor.canvas_rotation, 1);
+        assert_eq!(
+            bounds(),
+            (Rect::new(0., 0., 80., 120.), Rect::new(0., 0., 80., 120.))
+        );
+        click_turn(&editor.canvas_rotation, 0);
+        assert_eq!(bounds(), original);
         let alpha = |x: usize, y: usize| {
             let image = editor
                 .state
@@ -9518,6 +9620,7 @@ mod tests {
         let editor = build(app, Args::parse_from(["untushot", "--demo"]));
         let mut doc = document::demo().unwrap();
         let original = Annotation {
+            quarter_turns: 0,
             locked: false,
             effects: Default::default(),
             tool: Tool::Rectangle,
